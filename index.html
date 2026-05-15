@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timesheet Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #2d3748;
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #718096;
+            font-size: 16px;
+        }
+        
+        .view-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .tab {
+            background: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            color: #4a5568;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .tab:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+        }
+        
+        .tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .view-content {
+            display: none;
+        }
+        
+        .view-content.active {
+            display: block;
+        }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        
+        .stat-label {
+            color: #718096;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .stat-value {
+            color: #2d3748;
+            font-size: 36px;
+            font-weight: 700;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .chart-title {
+            color: #2d3748;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+        
+        canvas {
+            max-height: 400px;
+        }
+        
+        .week-card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            transition: all 0.3s;
+        }
+        
+        .week-card:hover {
+            box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+            transform: translateY(-2px);
+        }
+        
+        .week-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        .week-date {
+            color: #2d3748;
+            font-size: 18px;
+            font-weight: 700;
+        }
+        
+        .week-total {
+            color: #667eea;
+            font-size: 16px;
+            font-weight: 600;
+        }
+        
+        .project-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .project-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .project-name {
+            flex: 1;
+            color: #4a5568;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        .project-bar {
+            flex: 2;
+            height: 32px;
+            background: #e2e8f0;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .project-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 10px;
+            color: white;
+            font-weight: 600;
+            font-size: 12px;
+            transition: width 0.5s ease;
+        }
+        
+        .project-hours {
+            color: #718096;
+            font-weight: 600;
+            font-size: 14px;
+            min-width: 70px;
+            text-align: right;
+        }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 16px;
+        }
+        
+        .project-summary-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+        
+        .project-summary-name {
+            color: #2d3748;
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        
+        .project-summary-stat {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        
+        .project-summary-label {
+            color: #718096;
+        }
+        
+        .project-summary-value {
+            color: #2d3748;
+            font-weight: 600;
+        }
+        
+        .filter-section {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+        
+        .filter-controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        
+        .filter-select {
+            padding: 10px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #2d3748;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .filter-select:hover {
+            border-color: #667eea;
+        }
+        
+        .filter-select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .week-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Timesheet Analytics Dashboard</h1>
+            <p class="subtitle">Karim Dessouky - Raya International Services | Dec 2025 - May 2026</p>
+        </header>
+        
+        <div class="view-tabs">
+            <button class="tab active" data-view="overview">Overview</button>
+            <button class="tab" data-view="weekly">Weekly Breakdown</button>
+            <button class="tab" data-view="projects">Projects Summary</button>
+            <button class="tab" data-view="trends">Trends & Charts</button>
+            <button class="tab" data-view="additional">Additional Projects (Not Timesheeted)</button>
+        </div>
+        
+        <!-- Overview View -->
+        <div class="view-content active" id="overview">
+            <div class="dashboard-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Total Weeks</div>
+                    <div class="stat-value" id="totalWeeks">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Hours</div>
+                    <div class="stat-value" id="totalHours">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Active Projects</div>
+                    <div class="stat-value" id="totalProjects">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Avg Hours/Week</div>
+                    <div class="stat-value" id="avgHours">-</div>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <h3 class="chart-title">Total Hours by Project</h3>
+                <canvas id="projectPieChart"></canvas>
+            </div>
+            
+            <div class="chart-container">
+                <h3 class="chart-title">Weekly Hours Distribution</h3>
+                <canvas id="weeklyBarChart"></canvas>
+            </div>
+        </div>
+        
+        <!-- Weekly Breakdown View -->
+        <div class="view-content" id="weekly">
+            <div class="filter-section">
+                <div class="filter-controls">
+                    <select class="filter-select" id="projectFilter">
+                        <option value="all">All Projects</option>
+                    </select>
+                </div>
+            </div>
+            <div id="weeklyCards"></div>
+        </div>
+        
+        <!-- Projects Summary View -->
+        <div class="view-content" id="projects">
+            <div class="summary-grid" id="projectSummaryGrid"></div>
+        </div>
+        
+        <!-- Trends & Charts View -->
+        <div class="view-content" id="trends">
+            <div class="chart-container">
+                <h3 class="chart-title">Project Hours Trend Over Time</h3>
+                <canvas id="trendLineChart"></canvas>
+            </div>
+            
+            <div class="chart-container">
+                <h3 class="chart-title">Project Distribution by Week (%)</h3>
+                <canvas id="stackedBarChart"></canvas>
+            </div>
+        </div>
+    
+        <!-- Additional Projects View -->
+        <div class="view-content" id="additional">
+            <div class="chart-container">
+                <h3 class="chart-title">Non-Timesheet Projects - Monthly Estimates</h3>
+                <p style="color: #718096; margin-bottom: 20px;">These projects are tracked separately and represent estimated monthly hours (20-30h range per project)</p>
+                <canvas id="additionalProjectsChart"></canvas>
+            </div>
+            
+            <div class="dashboard-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Total Additional Hours</div>
+                    <div class="stat-value" id="additionalTotalHours">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Additional Projects</div>
+                    <div class="stat-value" id="additionalProjectCount">5</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Avg Hours/Month</div>
+                    <div class="stat-value" id="additionalAvgMonthly">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Peak Month</div>
+                    <div class="stat-value" id="additionalPeakMonth" style="font-size: 24px;">-</div>
+                </div>
+            </div>
+            
+            <div id="additionalMonthlyCards"></div>
+            
+            <div class="chart-container">
+                <h3 class="chart-title">Project Hours Distribution (Monthly)</h3>
+                <canvas id="additionalStackedChart"></canvas>
+            </div>
+            
+            <div class="summary-grid" id="additionalProjectSummary"></div>
+        </div>
+    </div>
+
+    <script>
+        // Complete data with timesheets and additional projects
+        const completeData = {"timesheets": [{"start_date": "Dec 15 2025", "end_date": "Dec 21 2025", "projects": {"Al-Gosaibi-H...": 15.53, "DOF: Oracle...": 18.82, "Shurooq Fusi...": 5.65}, "total_hours": 40.0}, {"start_date": "Dec 22 2025", "end_date": "Dec 28 2025", "projects": {"Al-Gosaibi-H...": 16.0, "DOF: Oracle...": 18.0, "Shurooq Fusi...": 6.0}, "total_hours": 40.0}, {"start_date": "Dec 29 2025", "end_date": "Jan 04 2026", "projects": {"DOF: Oracle...": 15.75, "KUDU: HCM...": 21.0, "Shurooq Fusi...": 3.25}, "total_hours": 40.0}, {"start_date": "Jan 12 2026", "end_date": "Jan 18 2026", "projects": {"Al-Gosaibi-H...": 11.0, "DOF: Oracle...": 14.0, "KUDU: HCM...": 11.0, "Shurooq Fusi...": 4.0}, "total_hours": 40.0}, {"start_date": "Jan 19 2026", "end_date": "Jan 25 2026", "projects": {"Al-Gosaibi-H...": 19.0, "DOF: Oracle...": 21.0}, "total_hours": 40.0}, {"start_date": "Jan 26 2026", "end_date": "Feb 01 2026", "projects": {"Al-Gosaibi-H...": 16.25, "DOF: Oracle...": 16.25, "KUDU: HCM...": 7.5}, "total_hours": 40.0}, {"start_date": "Feb 02 2026", "end_date": "Feb 08 2026", "projects": {"Al-Gosaibi-H...": 11.11, "DOF: Oracle...": 11.11, "KUDU: HCM...": 8.89, "Shurooq Fusi...": 8.89}, "total_hours": 40.0}, {"start_date": "Feb 09 2026", "end_date": "Feb 15 2026", "projects": {"Al-Gosaibi-H...": 10.0, "DOF: Oracle...": 20.0, "FAB : Fusion...": 10.0}, "total_hours": 40.0}, {"start_date": "Feb 16 2026", "end_date": "Feb 22 2026", "projects": {"Al-Gosaibi-H...": 12.0, "FAB : Fusion...": 5.0, "KUDU: HCM...": 13.0, "Shurooq Fusi...": 10.0}, "total_hours": 40.0}, {"start_date": "Feb 23 2026", "end_date": "Mar 01 2026", "projects": {"Al-Gosaibi-H...": 10.0, "FAB : Fusion...": 8.0, "KUDU: HCM...": 10.0}, "total_hours": 40.0}, {"start_date": "Mar 02 2026", "end_date": "Mar 08 2026", "projects": {"Al-Gosaibi-H...": 15.0, "KUDU: HCM...": 25.0}, "total_hours": 40.0}, {"start_date": "Mar 09 2026", "end_date": "Mar 15 2026", "projects": {"Al-Gosaibi-H...": 20.87, "FAB : Fusion...": 3.48, "KUDU: HCM...": 8.7, "Shurooq Fusi...": 6.96}, "total_hours": 40.0}, {"start_date": "Mar 16 2026", "end_date": "Mar 22 2026", "projects": {"Al-Gosaibi-H...": 30.0, "KUDU: HCM...": 6.67, "Shurooq Fusi...": 3.33}, "total_hours": 40.0}, {"start_date": "Mar 23 2026", "end_date": "Mar 29 2026", "projects": {"Al-Gosaibi-H...": 25.88, "Shurooq Fusi...": 14.12}, "total_hours": 40.0}, {"start_date": "Mar 30 2026", "end_date": "Apr 05 2026", "projects": {"Al-Gosaibi-H...": 12.0, "FAB : Fusion...": 10.0, "KUDU: HCM...": 10.0, "Shurooq Fusi...": 8.0}, "total_hours": 40.0}, {"start_date": "Apr 06 2026", "end_date": "Apr 12 2026", "projects": {"Al-Gosaibi-H...": 8.0, "FAB : Fusion...": 8.0, "KUDU: HCM...": 16.0, "Shurooq Fusi...": 8.0}, "total_hours": 40.0}, {"start_date": "Apr 13 2026", "end_date": "Apr 19 2026", "projects": {"Al-Gosaibi-H...": 12.0, "FAB : Fusion...": 2.0, "KUDU: HCM...": 19.0, "Shurooq Fusi...": 7.0}, "total_hours": 40.0}, {"start_date": "Apr 20 2026", "end_date": "Apr 26 2026", "projects": {"KUDU: HCM...": 26.0, "Shurooq Fusi...": 14.0}, "total_hours": 40.0}, {"start_date": "Apr 27 2026", "end_date": "May 03 2026", "projects": {"FAB : Fusion...": 4.0, "KUDU: HCM...": 24.0, "Shurooq Fusi...": 12.0}, "total_hours": 40.0}, {"start_date": "May 04 2026", "end_date": "May 10 2026", "projects": {"111288- Alex...": 40.0}, "total_hours": 40.0}], "additional_projects": {"Dec 2025": {"Umniah": 18.0, "CBOJ": 22.0, "Legrand": 20.0, "UGC": 22.0, "Town Team": 24.0}, "Jan 2026": {"Umniah": 18.0, "CBOJ": 22.0, "Legrand": 20.0, "UGC": 22.0, "Town Team": 24.0}, "Feb 2026": {"Umniah": 18.0, "CBOJ": 22.0, "Legrand": 27.0, "UGC": 33.0, "Town Team": 31.200000000000003}, "Mar 2026": {"Umniah": 18.0, "CBOJ": 22.0, "Legrand": 27.0, "UGC": 33.0, "Town Team": 31.200000000000003}, "Apr 2026": {"Legrand": 27.0, "UGC": 17.6, "Town Team": 31.200000000000003}, "May 2026": {"Legrand": 27.0, "Town Team": 31.200000000000003}}, "additional_projects_config": {"Umniah": {"base_hours": 18, "active_months": ["Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026"]}, "CBOJ": {"base_hours": 22, "active_months": ["Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026"]}, "Legrand": {"base_hours": 20, "weight_increase": {"Feb 2026": 1.35, "Mar 2026": 1.35, "Apr 2026": 1.35, "May 2026": 1.35}, "active_months": ["Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026", "May 2026"]}, "UGC": {"base_hours": 22, "weight_increase": {"Feb 2026": 1.5, "Mar 2026": 1.5, "Apr 2026": 0.8}, "active_months": ["Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026"]}, "Town Team": {"base_hours": 24, "weight_increase": {"Feb 2026": 1.3, "Mar 2026": 1.3, "Apr 2026": 1.3, "May 2026": 1.3}, "active_months": ["Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026", "May 2026"]}}};
+        const timesheetsData = completeData.timesheets;
+        const additionalProjects = completeData.additional_projects;
+        const additionalConfig = completeData.additional_projects_config;
+        
+        // Process data
+        const stats = calculateStats(timesheetsData);
+        
+        // Initialize
+        updateOverview(stats);
+        renderWeeklyCards(timesheetsData);
+        renderProjectSummary(stats);
+        renderCharts(timesheetsData, stats);
+        
+        // Tab switching
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                const view = tab.dataset.view;
+                
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.view-content').forEach(v => v.classList.remove('active'));
+                
+                tab.classList.add('active');
+                document.getElementById(view).classList.add('active');
+            });
+        });
+        
+        // Project filter
+        document.getElementById('projectFilter').addEventListener('change', (e) => {
+            const selectedProject = e.target.value;
+            renderWeeklyCards(timesheetsData, selectedProject);
+        });
+        
+        function calculateStats(data) {
+            const stats = {
+                totalWeeks: data.length,
+                totalHours: 0,
+                projectHours: {},
+                projectWeeks: {},
+                weeklyHours: []
+            };
+            
+            data.forEach(week => {
+                stats.totalHours += week.total_hours;
+                stats.weeklyHours.push({
+                    week: `${week.start_date.substring(0, 6)}`,
+                    hours: week.total_hours
+                });
+                
+                Object.entries(week.projects).forEach(([project, hours]) => {
+                    if (!stats.projectHours[project]) {
+                        stats.projectHours[project] = 0;
+                        stats.projectWeeks[project] = 0;
+                    }
+                    stats.projectHours[project] += hours;
+                    stats.projectWeeks[project] += 1;
+                });
+            });
+            
+            return stats;
+        }
+        
+        function updateOverview(stats) {
+            document.getElementById('totalWeeks').textContent = stats.totalWeeks;
+            document.getElementById('totalHours').textContent = stats.totalHours.toFixed(1);
+            document.getElementById('totalProjects').textContent = Object.keys(stats.projectHours).length;
+            document.getElementById('avgHours').textContent = (stats.totalHours / stats.totalWeeks).toFixed(1);
+        }
+        
+        function renderWeeklyCards(data, filterProject = 'all') {
+            const container = document.getElementById('weeklyCards');
+            container.innerHTML = '';
+            
+            // Populate project filter
+            const projectFilter = document.getElementById('projectFilter');
+            if (projectFilter.options.length === 1) {
+                const allProjects = new Set();
+                data.forEach(week => {
+                    Object.keys(week.projects).forEach(p => allProjects.add(p));
+                });
+                Array.from(allProjects).sort().forEach(project => {
+                    const option = document.createElement('option');
+                    option.value = project;
+                    option.textContent = project;
+                    projectFilter.appendChild(option);
+                });
+            }
+            
+            data.forEach(week => {
+                const projects = filterProject === 'all' 
+                    ? week.projects 
+                    : Object.fromEntries(
+                        Object.entries(week.projects).filter(([p]) => p === filterProject)
+                    );
+                
+                if (Object.keys(projects).length === 0 && filterProject !== 'all') return;
+                
+                const card = document.createElement('div');
+                card.className = 'week-card';
+                
+                const totalForFilter = Object.values(projects).reduce((a, b) => a + b, 0);
+                
+                card.innerHTML = `
+                    <div class="week-header">
+                        <div class="week-date">${week.start_date} - ${week.end_date}</div>
+                        <div class="week-total">${totalForFilter.toFixed(1)} hours</div>
+                    </div>
+                    <div class="project-list">
+                        ${Object.entries(projects)
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([project, hours]) => {
+                                const percentage = (hours / week.total_hours * 100).toFixed(1);
+                                return `
+                                    <div class="project-item">
+                                        <div class="project-name">${project}</div>
+                                        <div class="project-bar">
+                                            <div class="project-bar-fill" style="width: ${percentage}%">
+                                                ${percentage}%
+                                            </div>
+                                        </div>
+                                        <div class="project-hours">${hours.toFixed(1)}h</div>
+                                    </div>
+                                `;
+                            }).join('')}
+                    </div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        function renderProjectSummary(stats) {
+            const container = document.getElementById('projectSummaryGrid');
+            container.innerHTML = '';
+            
+            Object.entries(stats.projectHours)
+                .sort((a, b) => b[1] - a[1])
+                .forEach(([project, hours]) => {
+                    const percentage = (hours / stats.totalHours * 100).toFixed(1);
+                    const avgPerWeek = (hours / stats.projectWeeks[project]).toFixed(1);
+                    
+                    const card = document.createElement('div');
+                    card.className = 'project-summary-card';
+                    card.innerHTML = `
+                        <div class="project-summary-name">${project}</div>
+                        <div class="project-summary-stat">
+                            <span class="project-summary-label">Total Hours</span>
+                            <span class="project-summary-value">${hours.toFixed(1)}h</span>
+                        </div>
+                        <div class="project-summary-stat">
+                            <span class="project-summary-label">Percentage</span>
+                            <span class="project-summary-value">${percentage}%</span>
+                        </div>
+                        <div class="project-summary-stat">
+                            <span class="project-summary-label">Active Weeks</span>
+                            <span class="project-summary-value">${stats.projectWeeks[project]}</span>
+                        </div>
+                        <div class="project-summary-stat">
+                            <span class="project-summary-label">Avg/Week</span>
+                            <span class="project-summary-value">${avgPerWeek}h</span>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+        }
+        
+        function renderCharts(data, stats) {
+            // Project Pie Chart
+            const projectLabels = Object.keys(stats.projectHours);
+            const projectData = Object.values(stats.projectHours);
+            const colors = generateColors(projectLabels.length);
+            
+            new Chart(document.getElementById('projectPieChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: projectLabels,
+                    datasets: [{
+                        data: projectData,
+                        backgroundColor: colors,
+                        borderWidth: 3,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                padding: 15,
+                                font: { size: 12 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => {
+                                    const percentage = ((context.parsed / stats.totalHours) * 100).toFixed(1);
+                                    return `${context.label}: ${context.parsed.toFixed(1)}h (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Weekly Bar Chart
+            new Chart(document.getElementById('weeklyBarChart'), {
+                type: 'bar',
+                data: {
+                    labels: data.map(w => `${w.start_date.substring(0, 6)}`),
+                    datasets: [{
+                        label: 'Hours',
+                        data: data.map(w => w.total_hours),
+                        backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 2,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Hours',
+                                font: { size: 14, weight: 'bold' }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Week',
+                                font: { size: 14, weight: 'bold' }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+            
+            // Trend Line Chart
+            const allProjects = Object.keys(stats.projectHours);
+            const datasets = allProjects.map((project, idx) => {
+                return {
+                    label: project,
+                    data: data.map(week => week.projects[project] || 0),
+                    borderColor: colors[idx],
+                    backgroundColor: colors[idx] + '20',
+                    borderWidth: 3,
+                    tension: 0.3,
+                    fill: false
+                };
+            });
+            
+            new Chart(document.getElementById('trendLineChart'), {
+                type: 'line',
+                data: {
+                    labels: data.map(w => `${w.start_date.substring(0, 6)}`),
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Hours',
+                                font: { size: 14, weight: 'bold' }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 15, font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+            
+            // Stacked Bar Chart (Percentage)
+            const stackedDatasets = allProjects.map((project, idx) => {
+                return {
+                    label: project,
+                    data: data.map(week => {
+                        const hours = week.projects[project] || 0;
+                        return (hours / week.total_hours * 100).toFixed(1);
+                    }),
+                    backgroundColor: colors[idx],
+                    borderWidth: 0
+                };
+            });
+            
+            new Chart(document.getElementById('stackedBarChart'), {
+                type: 'bar',
+                data: {
+                    labels: data.map(w => `${w.start_date.substring(0, 6)}`),
+                    datasets: stackedDatasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        x: { stacked: true },
+                        y: {
+                            stacked: true,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Percentage (%)',
+                                font: { size: 14, weight: 'bold' }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 15, font: { size: 11 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `${context.dataset.label}: ${context.parsed.y}%`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function generateColors(count) {
+            const baseColors = [
+                '#667eea', '#764ba2', '#f093fb', '#4facfe',
+                '#43e97b', '#fa709a', '#fee140', '#30cfd0',
+                '#a8edea', '#fbc2eb', '#fdcbf1', '#e0c3fc'
+            ];
+            
+            const colors = [];
+            for (let i = 0; i < count; i++) {
+                colors.push(baseColors[i % baseColors.length]);
+            }
+            return colors;
+        }
+
+        
+        // Additional Projects Functions
+        function renderAdditionalProjects() {
+            const months = Object.keys(additionalProjects).sort((a, b) => {
+                const dateA = new Date(a);
+                const dateB = new Date(b);
+                return dateA - dateB;
+            });
+            
+            // Calculate stats
+            let totalHours = 0;
+            const monthlyTotals = [];
+            
+            months.forEach(month => {
+                const monthTotal = Object.values(additionalProjects[month]).reduce((a, b) => a + b, 0);
+                totalHours += monthTotal;
+                monthlyTotals.push({ month, total: monthTotal });
+            });
+            
+            const avgMonthly = totalHours / months.length;
+            const peakMonth = monthlyTotals.reduce((max, curr) => curr.total > max.total ? curr : max);
+            
+            // Update stats
+            document.getElementById('additionalTotalHours').textContent = totalHours.toFixed(0);
+            document.getElementById('additionalAvgMonthly').textContent = avgMonthly.toFixed(1);
+            document.getElementById('additionalPeakMonth').textContent = peakMonth.month.substring(0, 8);
+            
+            // Render monthly cards
+            renderAdditionalMonthlyCards(months);
+            
+            // Render charts
+            renderAdditionalCharts(months);
+            
+            // Render project summary
+            renderAdditionalProjectSummary();
+        }
+        
+        function renderAdditionalMonthlyCards(months) {
+            const container = document.getElementById('additionalMonthlyCards');
+            container.innerHTML = '';
+            
+            months.forEach(month => {
+                const projects = additionalProjects[month];
+                const monthTotal = Object.values(projects).reduce((a, b) => a + b, 0);
+                
+                const card = document.createElement('div');
+                card.className = 'week-card';
+                
+                card.innerHTML = `
+                    <div class="week-header">
+                        <div class="week-date">${month}</div>
+                        <div class="week-total">${monthTotal.toFixed(1)} hours estimated</div>
+                    </div>
+                    <div class="project-list">
+                        ${Object.entries(projects)
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([project, hours]) => {
+                                const percentage = (hours / monthTotal * 100).toFixed(1);
+                                return `
+                                    <div class="project-item">
+                                        <div class="project-name">${project}</div>
+                                        <div class="project-bar">
+                                            <div class="project-bar-fill" style="width: ${percentage}%; background: linear-gradient(90deg, #f093fb 0%, #f5576c 100%);">
+                                                ${percentage}%
+                                            </div>
+                                        </div>
+                                        <div class="project-hours">${hours.toFixed(1)}h</div>
+                                    </div>
+                                `;
+                            }).join('')}
+                    </div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        function renderAdditionalCharts(months) {
+            // Monthly totals bar chart
+            const monthlyTotals = months.map(month => 
+                Object.values(additionalProjects[month]).reduce((a, b) => a + b, 0)
+            );
+            
+            new Chart(document.getElementById('additionalProjectsChart'), {
+                type: 'bar',
+                data: {
+                    labels: months.map(m => m.substring(0, 8)),
+                    datasets: [{
+                        label: 'Estimated Hours',
+                        data: monthlyTotals,
+                        backgroundColor: 'rgba(240, 147, 251, 0.8)',
+                        borderColor: 'rgba(240, 147, 251, 1)',
+                        borderWidth: 2,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Hours',
+                                font: { size: 14, weight: 'bold' }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Month',
+                                font: { size: 14, weight: 'bold' }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+            
+            // Stacked chart by project
+            const projectNames = Object.keys(additionalConfig);
+            const colors = ['#f093fb', '#f5576c', '#4facfe', '#43e97b', '#fa709a'];
+            
+            const datasets = projectNames.map((project, idx) => ({
+                label: project,
+                data: months.map(month => additionalProjects[month][project] || 0),
+                backgroundColor: colors[idx],
+                borderWidth: 0
+            }));
+            
+            new Chart(document.getElementById('additionalStackedChart'), {
+                type: 'bar',
+                data: {
+                    labels: months.map(m => m.substring(0, 8)),
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        x: { stacked: true },
+                        y: {
+                            stacked: true,
+                            title: {
+                                display: true,
+                                text: 'Hours',
+                                font: { size: 14, weight: 'bold' }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 15, font: { size: 12 } }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function renderAdditionalProjectSummary() {
+            const container = document.getElementById('additionalProjectSummary');
+            container.innerHTML = '';
+            
+            const projectTotals = {};
+            const projectMonths = {};
+            
+            Object.entries(additionalProjects).forEach(([month, projects]) => {
+                Object.entries(projects).forEach(([project, hours]) => {
+                    if (!projectTotals[project]) {
+                        projectTotals[project] = 0;
+                        projectMonths[project] = 0;
+                    }
+                    projectTotals[project] += hours;
+                    projectMonths[project] += 1;
+                });
+            });
+            
+            const totalHours = Object.values(projectTotals).reduce((a, b) => a + b, 0);
+            
+            Object.entries(projectTotals)
+                .sort((a, b) => b[1] - a[1])
+                .forEach(([project, hours]) => {
+                    const percentage = (hours / totalHours * 100).toFixed(1);
+                    const avgPerMonth = (hours / projectMonths[project]).toFixed(1);
+                    const config = additionalConfig[project];
+                    const hasIncrease = config.weight_increase ? 'Yes (Feb+)' : 'No';
+                    
+                    const card = document.createElement('div');
+                    card.className = 'project-summary-card';
+                    card.innerHTML = `
+                        <div class="project-summary-name">${project}</div>
+                        <div class="project-summary-stat">
+                            <span class="project-summary-label">Total Hours</span>
+                            <span class="project-summary-value">${hours.toFixed(1)}h</span>
+                        </div>
+                        <div class="project-summary-stat">
+                            <span class="project-summary-label">Percentage</span>
+                            <span class="project-summary-value">${percentage}%</span>
+                        </div>
+                        <div class="project-summary-stat">
+                            <span class="project-summary-label">Active Months</span>
+                            <span class="project-summary-value">${projectMonths[project]}</span>
+                        </div>
+                        <div class="project-summary-stat">
+                            <span class="project-summary-label">Avg/Month</span>
+                            <span class="project-summary-value">${avgPerMonth}h</span>
+                        </div>
+                        <div class="project-summary-stat">
+                            <span class="project-summary-label">Weight Increase</span>
+                            <span class="project-summary-value">${hasIncrease}</span>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+        }
+        
+        // Initialize additional projects on page load
+        renderAdditionalProjects();
+
+    </script>
+</body>
+</html>
